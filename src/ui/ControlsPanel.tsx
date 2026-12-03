@@ -85,7 +85,7 @@ export function ControlsPanel(props: Props) {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-[1fr_auto] gap-2">
-        <button onClick={props.onFire} className={`${btn} min-h-12 bg-(--fire) text-base font-bold text-(--fire-ink) hover:bg-(--fire-hover)`}>
+        <button data-tour="fire" onClick={props.onFire} className={`${btn} min-h-12 bg-(--fire) text-base font-bold text-(--fire-ink) hover:bg-(--fire-hover)`}>
           {t.fire}
         </button>
         <button onClick={props.onTogglePlay} disabled={!hasShot} className={chip(false)} aria-label={running ? t.pause : t.play}>
@@ -94,7 +94,7 @@ export function ControlsPanel(props: Props) {
       </div>
 
       <Section title={t.speed}>
-        <div className="grid grid-cols-3 gap-2">
+        <div data-tour="warp" className="grid grid-cols-3 gap-2">
           {WARP_PRESETS.map((w, i) => (
             <button key={w} className={`${chip(warp === w)} px-1`} onClick={() => props.onWarp(w)} title={`${i + 1}`}>
               {fmt(w, lang, 0)}×
@@ -120,7 +120,7 @@ export function ControlsPanel(props: Props) {
           className="w-full"
           aria-label={t.altitude}
         />
-        <div className="grid grid-cols-3 gap-2">
+        <div data-tour="altitude" className="grid grid-cols-3 gap-2">
           {ALT_PRESETS.map((p) => (
             <button key={p.key} className={chip(params.altitude === p.h)} onClick={() => props.onParams({ altitude: p.h })}>
               <span className="block leading-tight">
@@ -158,7 +158,7 @@ export function ControlsPanel(props: Props) {
           aria-label={t.launchSpeed}
         />
         <div className="grid grid-cols-2 gap-2">
-          <button className={chip(snap === 'v1')} onClick={() => props.onParams({ v0: v1 }, 'v1')} title={t.firstCosmic}>
+          <button data-tour="v1" className={chip(snap === 'v1')} onClick={() => props.onParams({ v0: v1 }, 'v1')} title={t.firstCosmic}>
             v₁ = {kmh(v1)} km/s
           </button>
           <button className={chip(snap === 'v2')} onClick={() => props.onParams({ v0: v2 }, 'v2')} title={t.secondCosmic}>

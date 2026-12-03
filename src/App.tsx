@@ -12,6 +12,7 @@ import { fmt, fmtDistance, fmtDuration, type Lang } from './i18n/format';
 import { LangContext } from './i18n';
 import { STRINGS } from './i18n/strings';
 import { CanvasView } from './ui/CanvasView';
+import { Tour, TOUR_STEPS } from './ui/Tour';
 import { ControlsPanel, maxLaunchSpeed, type SpeedSnap } from './ui/ControlsPanel';
 
 const INITIAL: LaunchParams = { bodyId: 'earth', altitude: 8_850, v0: 6_000, drag: false };
@@ -120,6 +121,15 @@ export default function App() {
       return saved === 'newton' || saved === 'chalk' ? 'newton' : 'real';
     } catch {
       return 'real';
+    }
+  });
+  /** Optional guided tour; offered once on the first visit. */
+  const [tourStep, setTourStep] = useState<number | null>(null);
+  const [tourOffer, setTourOffer] = useState(() => {
+    try {
+      return !localStorage.getItem('tourSeen');
+    } catch {
+      return false;
     }
   });
   const [vectors, setVectors] = useState(true);
@@ -257,6 +267,19 @@ export default function App() {
     setFollow(false);
   }, [sim]);
 
+  const goTour = useCallback((n: number | null) => {
+    setTourOffer(false);
+    try {
+      localStorage.setItem('tourSeen', '1');
+    } catch {
+      /* storage unavailable: fine */
+    }
+    const tabFor = n === null ? undefined : TOUR_STEPS[n]?.tab;
+    if (tabFor) setTab(tabFor);
+    setTourStep(n);
+  }, []);
+  const closeTour = useCallback(() => goTour(null), [goTour]);
+
   const zoom = useCallback((f: number) => camera.zoomAt(camera.width / 2, camera.height / 2, f), [camera]);
 
   useEffect(() => {
@@ -300,6 +323,7 @@ export default function App() {
         setShowKeys(false);
         setPresent(false);
         setVerify(false);
+        setTourStep(null);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -393,6 +417,11 @@ export default function App() {
                 </button>
               </>
             )}
+            {!present && (
+              <button className={overlayBtn} onClick={() => goTour(0)} aria-label={t.tourButton} title={t.tourButton}>
+                <span className="text-base">🎓</span>
+              </button>
+            )}
             <button className={overlayBtn} onClick={() => zoom(1.6)} aria-label={t.zoomIn} title={t.zoomIn}>
               +
             </button>
@@ -431,6 +460,7 @@ export default function App() {
                 key={id}
                 id={`tab-${id}`}
                 role="tab"
+                data-tour={`tab-${id}`}
                 aria-selected={tab === id}
                 aria-controls="tabpanel"
                 onClick={() => setTab(id)}
@@ -486,6 +516,22 @@ export default function App() {
           </div>
         </aside>
       </div>
+      {tourOffer && !present && !verify && tourStep === null && (
+        <div className="fixed bottom-3 left-3 z-30 max-w-[calc(100%-5.5rem)] rounded-xl border border-(--overlay-line) bg-(--overlay-bg) p-3 text-(--overlay-ink) shadow-xl backdrop-blur-sm sm:max-w-sm" role="region" aria-label={t.tourButton}>
+          <p className="text-sm">{t.tourOffer}</p>
+          <div className="mt-2 flex gap-2">
+            <button className="min-h-9 rounded-lg bg-(--overlay-ink) px-3 text-sm font-semibold text-(--overlay-bg)" onClick={() => goTour(0)}>
+              🎓 {t.tourStart}
+            </button>
+            <button className="min-h-9 rounded-lg px-3 text-sm text-(--overlay-muted) hover:text-(--overlay-ink)" onClick={closeTour}>
+              {t.tourNo}
+            </button>
+          </div>
+        </div>
+      )}
+      {tourStep !== null && !present && !verify && (
+        <Tour t={t} step={tourStep} state={{ snap, status: tele.status, warp, tab }} onStep={goTour} onClose={closeTour} />
+      )}
       {verify && <VerificationPage onClose={() => setVerify(false)} />}
       {showKeys && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={() => setShowKeys(false)}>
