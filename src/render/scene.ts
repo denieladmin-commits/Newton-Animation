@@ -5,6 +5,7 @@
  */
 import type { Body } from '../physics/bodies';
 import { forces, type State } from '../physics/orbitalPhysics';
+import { MOUNTAIN_SPREAD, profile } from '../physics/mountain';
 import type { Shot, Simulation } from '../sim/simulation';
 import type { Trail } from '../sim/trail';
 import type { Theme } from '../theme/themes';
@@ -287,18 +288,10 @@ function drawLocalSurface(ctx: CanvasRenderingContext2D, cam: Camera, body: Body
 }
 
 // ─────────────────────────────── mountain ───────────────────────────────
-/** Mountain profile f(u), u ∈ [−1, 1]; f(0) = 1 is the summit where the cannon stands. */
-function profile(u: number): number {
-  const a = Math.abs(u);
-  const base = (1 - a) ** 1.4;
-  const ridge = 1 + 0.07 * Math.sin(19 * u + 1) * a + 0.04 * Math.sin(47 * u) * a;
-  return base * ridge;
-}
-
 function drawMountain(ctx: CanvasRenderingContext2D, cam: Camera, body: Body, h: number, t: Theme) {
   if (h * cam.scale < 2) return;
   const R = body.radius;
-  const halfWidth = 3 * h; // along the surface
+  const halfWidth = MOUNTAIN_SPREAD * h; // along the surface
   // The cannon is a fixed-size marker (see drawCannon): its wheels reach CANNON_FOOT px
   // below the muzzle and span CANNON_LEFT px to its left. Give the summit a flat top
   // that wide, just under the wheels, so the cannon stands on it at every zoom.

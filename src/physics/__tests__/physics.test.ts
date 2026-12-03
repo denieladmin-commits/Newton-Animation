@@ -175,11 +175,42 @@ describe('agreement with the exact Kepler solution (drag-free)', () => {
   });
 
   it('dropped from rest: free-fall time matches the closed-form solution', () => {
+    // Dropped straight down a 100 km tower: no mountain under the ball to land on.
     const f = createFlight({ body: earth, altitude: 100_000, v0: 0, drag: false });
+    f.env.mountain = 0;
     run(f, 1e4);
     const exact = analyticImpact(earth.GM, earth.radius, earth.radius + 100_000, 0)!;
     expect(f.status).toBe('crashed');
     expect(relErr(f.state.t, exact.time)).toBeLessThan(1e-6);
+  });
+});
+
+// ─────────────────────── The solid mountain ───────────────────────
+describe('the mountain is solid', () => {
+  it('a slow shot lands on the slope, not at its foot', () => {
+    const f = createFlight({ body: earth, altitude: EVEREST, v0: 200, drag: false });
+    run(f, 1e4);
+    expect(f.status).toBe('crashed');
+    const h = radius(f.state) - earth.radius;
+    expect(h).toBeGreaterThan(1000); // stopped on the mountainside
+    expect(f.state.x).toBeGreaterThan(0);
+  });
+
+  it('a fast enough shot clears the mountain and lands on the plain', () => {
+    const f = createFlight({ body: earth, altitude: EVEREST, v0: 1500, drag: false });
+    run(f, 1e4);
+    expect(f.status).toBe('crashed');
+    expect(radius(f.state) - earth.radius).toBeLessThan(1e-3);
+  });
+
+  it('an orbit at v₁ or on an ellipse keeps going past the cannon', () => {
+    for (const k of [1, 1.15, 1.3]) {
+      const r = earth.radius + EVEREST;
+      const f = createFlight({ body: earth, altitude: EVEREST, v0: k * circularSpeed(earth, r), drag: false });
+      run(f, 4 * 2 * Math.PI * Math.sqrt((3 * r) ** 3 / earth.GM));
+      expect(f.status, `k=${k}`).toBe('flying');
+      expect(f.orbitsCompleted, `k=${k}`).toBeGreaterThanOrEqual(2);
+    }
   });
 });
 

@@ -10,6 +10,7 @@
  * Units are SI throughout (m, s, kg). Energies are tracked per unit mass (J/kg)
  * and multiplied by the cannonball's mass only for display.
  */
+import { groundRadius } from './mountain';
 import { airDensity, type Body } from './bodies';
 import { sphereDragCoefficient } from './atmosphere';
 import { ENERGY_TOLERANCE } from './orbitalElements';
@@ -55,6 +56,13 @@ export interface Environment {
   body: Body;
   drag: boolean;
   projectile: Projectile;
+  /** Height of the solid launch mountain (m); 0 or missing = bare sphere. */
+  mountain?: number;
+}
+
+/** Has the ball reached the ground (planet surface or the mountain)? */
+function hitsGround(s: State, env: Environment): boolean {
+  return radius(s) <= groundRadius(s.x, s.y, env.body.radius, env.mountain ?? 0);
 }
 
 /** Accelerations acting on the ball in state s. */
@@ -212,7 +220,7 @@ export function launchState(config: LaunchConfig): State {
 export function createFlight(config: LaunchConfig): Flight {
   const launch = launchState(config);
   return {
-    env: { body: config.body, drag: config.drag, projectile: config.projectile ?? DEFAULT_PROJECTILE },
+    env: { body: config.body, drag: config.drag, projectile: config.projectile ?? DEFAULT_PROJECTILE, mountain: config.altitude },
     launch,
     state: launch,
     status: 'flying',
@@ -226,16 +234,15 @@ export function createFlight(config: LaunchConfig): Flight {
 
 const BISECTION_ITERATIONS = 60;
 
-/** Find the exact moment within a step at which the ball reaches the surface. */
+/** Find the exact moment within a step at which the ball reaches the ground. */
 function findImpact(prev: State, h: number, env: Environment): State {
-  const R = env.body.radius;
   let lo = 0;
   let hi = h;
   let hit = rk4Step(prev, h, env);
   for (let i = 0; i < BISECTION_ITERATIONS; i++) {
     const mid = (lo + hi) / 2;
     const s = rk4Step(prev, mid, env);
-    if (radius(s) > R) lo = mid;
+    if (!hitsGround(s, env)) lo = mid;
     else {
       hi = mid;
       hit = s;
@@ -257,7 +264,6 @@ export function advanceFlight(
   const events: FlightEvent[] = [];
   if (flight.status !== 'flying') return events;
   const { env } = flight;
-  const R = env.body.radius;
   const tEnd = flight.state.t + duration;
 
   while (flight.state.t < tEnd) {
@@ -266,7 +272,7 @@ export function advanceFlight(
     if (h <= 0) break;
     let next = rk4Step(prev, h, env);
 
-    if (radius(next) <= R) {
+    if (hitsGround(next, env)) {
       next = findImpact(prev, h, env);
       flight.swept += Math.atan2(prev.x * next.y - prev.y * next.x, prev.x * next.x + prev.y * next.y);
       flight.state = next;
