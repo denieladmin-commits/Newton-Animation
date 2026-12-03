@@ -299,17 +299,29 @@ function drawMountain(ctx: CanvasRenderingContext2D, cam: Camera, body: Body, h:
   if (h * cam.scale < 2) return;
   const R = body.radius;
   const halfWidth = 3 * h; // along the surface
+  // The cannon is a fixed-size marker (see drawCannon): its wheels reach CANNON_FOOT px
+  // below the muzzle and span CANNON_LEFT px to its left. Give the summit a flat top
+  // that wide, just under the wheels, so the cannon stands on it at every zoom.
+  const top = h - Math.min(CANNON_FOOT / cam.scale, 0.6 * h);
+  const flatL = Math.min((CANNON_LEFT + 4) / cam.scale, 0.4 * halfWidth);
+  const flatR = Math.min(6 / cam.scale, 0.2 * halfWidth);
   const N = 120;
+  const ss: number[] = [];
+  for (let i = 0; i <= N; i++) ss.push(-halfWidth + (2 * halfWidth * i) / N);
+  ss.push(-flatL, flatR);
+  ss.sort((a, b) => a - b);
   ctx.beginPath();
-  for (let i = 0; i <= N; i++) {
-    const u = -1 + (2 * i) / N;
-    const theta = Math.PI / 2 - (u * halfWidth) / R;
-    const r = R + h * profile(u) - h * 0.02;
+  ss.forEach((s, i) => {
+    // s: distance along the surface from the summit (negative = left).
+    const edge = s < 0 ? flatL : flatR;
+    const u = Math.abs(s) <= edge ? 0 : (Math.sign(s) * (Math.abs(s) - edge)) / (halfWidth - edge);
+    const theta = Math.PI / 2 - s / R;
+    const r = R + top * profile(u);
     const x = cam.toScreenX(r * Math.cos(theta));
     const y = cam.toScreenY(r * Math.sin(theta));
     if (i === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
-  }
+  });
   ctx.closePath();
   if (t.engraving) {
     ctx.fillStyle = t.bg;
@@ -426,6 +438,10 @@ function drawShotLabel(ctx: CanvasRenderingContext2D, cam: Camera, shot: Shot, t
 }
 
 // ─────────────────────────────── cannon & ball ───────────────────────────────
+/** Lowest point of the wheel below the muzzle, and the barrel's length, in px. */
+const CANNON_FOOT = 11;
+const CANNON_LEFT = 22;
+
 function drawCannon(ctx: CanvasRenderingContext2D, sx: number, sy: number, t: Painted) {
   // Muzzle at (sx, sy), barrel pointing right (horizontal launch).
   ctx.save();
