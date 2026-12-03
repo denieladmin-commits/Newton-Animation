@@ -12,7 +12,7 @@ import { fmt, fmtDistance, fmtDuration, type Lang } from './i18n/format';
 import { LangContext } from './i18n';
 import { STRINGS } from './i18n/strings';
 import { CanvasView } from './ui/CanvasView';
-import { Tour, TOUR_STEPS } from './ui/Tour';
+import { Tour, TOURS, type TourKind } from './ui/Tour';
 import { ControlsPanel, maxLaunchSpeed, type SpeedSnap } from './ui/ControlsPanel';
 
 const INITIAL: LaunchParams = { bodyId: 'earth', altitude: 8_850, v0: 6_000, drag: false };
@@ -124,7 +124,7 @@ export default function App() {
     }
   });
   /** Optional guided tour; offered once on the first visit. */
-  const [tourStep, setTourStep] = useState<number | null>(null);
+  const [tour, setTour] = useState<{ kind: TourKind; step: number } | null>(null);
   const [tourOffer, setTourOffer] = useState(() => {
     try {
       return !localStorage.getItem('tourSeen');
@@ -267,16 +267,17 @@ export default function App() {
     setFollow(false);
   }, [sim]);
 
-  const goTour = useCallback((n: number | null) => {
+  const goTour = useCallback((kind: TourKind | null, step = 0) => {
     setTourOffer(false);
     try {
       localStorage.setItem('tourSeen', '1');
     } catch {
       /* storage unavailable: fine */
     }
-    const tabFor = n === null ? undefined : TOUR_STEPS[n]?.tab;
-    if (tabFor) setTab(tabFor);
-    setTourStep(n);
+    const st = kind ? TOURS[kind][step] : undefined;
+    if (st?.tab) setTab(st.tab);
+    if (st?.advanced) setAdvancedOpen(true);
+    setTour(kind ? { kind, step } : null);
   }, []);
   const closeTour = useCallback(() => goTour(null), [goTour]);
 
@@ -323,7 +324,8 @@ export default function App() {
         setShowKeys(false);
         setPresent(false);
         setVerify(false);
-        setTourStep(null);
+        setTour(null);
+        setTourOffer(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -370,7 +372,7 @@ export default function App() {
             onUserMove={() => setFollow(false)}
             onFirstLayout={() => fitPlanet(false)}
           />
-          <div className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-7rem)] sm:max-w-[calc(100%-19rem)]">
+          <div data-tour="hud" className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-7rem)] sm:max-w-[calc(100%-19rem)]">
             <div className="pointer-events-auto rounded-xl border border-(--overlay-line) bg-(--overlay-bg) px-3.5 py-2 text-(--overlay-ink) backdrop-blur-sm">
               <p className={`font-semibold ${present ? 'text-xl' : 'text-sm sm:text-[15px]'}`} aria-live="polite">
                 {status}
@@ -389,7 +391,7 @@ export default function App() {
               {t.presentExit}
             </button>
           ) : (
-          <div className="absolute top-3 right-3 flex flex-col items-end gap-2 sm:flex-row sm:items-center">
+          <div data-tour="topbar" className="absolute top-3 right-3 flex flex-col items-end gap-2 sm:flex-row sm:items-center">
             <div
               role="radiogroup"
               aria-label={t.theme}
@@ -406,7 +408,7 @@ export default function App() {
             </button>
           </div>
           )}
-          <div className="absolute right-3 bottom-3 flex flex-col gap-2">
+          <div data-tour="view" className="absolute right-3 bottom-3 flex flex-col gap-2">
             {!present && (
               <>
                 <button className={overlayBtn} onClick={togglePresent} aria-label={t.present} title={`${t.present} (H)`}>
@@ -418,7 +420,13 @@ export default function App() {
               </>
             )}
             {!present && (
-              <button className={overlayBtn} onClick={() => goTour(0)} aria-label={t.tourButton} title={t.tourButton}>
+              <button
+                className={overlayBtn}
+                onClick={() => {
+                  setTour(null);
+                  setTourOffer(true);
+                }}
+                aria-label={t.tourButton} title={t.tourButton}>
                 <span className="text-base">🎓</span>
               </button>
             )}
@@ -516,12 +524,15 @@ export default function App() {
           </div>
         </aside>
       </div>
-      {tourOffer && !present && !verify && tourStep === null && (
+      {tourOffer && !present && !verify && !tour && (
         <div className="fixed bottom-3 left-3 z-30 max-w-[calc(100%-5.5rem)] rounded-xl border border-(--overlay-line) bg-(--overlay-bg) p-3 text-(--overlay-ink) shadow-xl backdrop-blur-sm sm:max-w-sm" role="region" aria-label={t.tourButton}>
           <p className="text-sm">{t.tourOffer}</p>
-          <div className="mt-2 flex gap-2">
-            <button className="min-h-9 rounded-lg bg-(--overlay-ink) px-3 text-sm font-semibold text-(--overlay-bg)" onClick={() => goTour(0)}>
-              🎓 {t.tourStart}
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button className="min-h-9 rounded-lg bg-(--overlay-ink) px-3 text-sm font-semibold text-(--overlay-bg)" onClick={() => goTour('basic')}>
+              🎓 {t.tourBasic}
+            </button>
+            <button className="min-h-9 rounded-lg border border-(--overlay-ink) px-3 text-sm font-semibold" onClick={() => goTour('advanced')}>
+              {t.tourAdvanced}
             </button>
             <button className="min-h-9 rounded-lg px-3 text-sm text-(--overlay-muted) hover:text-(--overlay-ink)" onClick={closeTour}>
               {t.tourNo}
@@ -529,8 +540,15 @@ export default function App() {
           </div>
         </div>
       )}
-      {tourStep !== null && !present && !verify && (
-        <Tour t={t} step={tourStep} state={{ snap, status: tele.status, warp, tab }} onStep={goTour} onClose={closeTour} />
+      {tour && !present && !verify && (
+        <Tour
+          t={t}
+          kind={tour.kind}
+          step={tour.step}
+          state={{ snap, status: tele.status, warp, tab, running, body: params.bodyId }}
+          onStep={(n) => goTour(tour.kind, n)}
+          onClose={closeTour}
+        />
       )}
       {verify && <VerificationPage onClose={() => setVerify(false)} />}
       {showKeys && (

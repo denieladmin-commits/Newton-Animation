@@ -12,14 +12,21 @@ export function PhysicsPanel({ sim, onVerify, ...formulas }: Props) {
   const t = useT();
   return (
     <div className="space-y-5">
-      <FormulasPanel {...formulas} />
-      <Step title={t.gEnergy}>
-        <EnergyChart sim={sim} themeId={formulas.themeId} />
-      </Step>
-      <Step title={t.glossary}>
-        <GlossaryList />
-      </Step>
+      <div data-tour="formulas">
+        <FormulasPanel {...formulas} />
+      </div>
+      <div data-tour="chart">
+        <Step title={t.gEnergy}>
+          <EnergyChart sim={sim} themeId={formulas.themeId} />
+        </Step>
+      </div>
+      <div data-tour="glossary">
+        <Step title={t.glossary}>
+          <GlossaryList />
+        </Step>
+      </div>
       <button
+        data-tour="verify"
         className="min-h-11 w-full rounded-lg border border-(--chip-on-line) px-4 text-[15px] font-semibold hover:bg-(--chip-on)"
         onClick={onVerify}
       >

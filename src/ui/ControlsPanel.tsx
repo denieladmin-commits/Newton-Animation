@@ -56,9 +56,9 @@ const btn =
 const chip = (active: boolean) =>
   `${btn} border ${active ? 'border-(--chip-on-line) bg-(--chip-on) font-semibold text-(--chip-on-ink)' : 'border-(--line) text-(--muted) hover:text-(--ink)'}`;
 
-function Section({ title, children, aside }: { title: string; children: React.ReactNode; aside?: React.ReactNode }) {
+function Section({ title, children, aside, tour }: { title: string; children: React.ReactNode; aside?: React.ReactNode; tour?: string }) {
   return (
-    <section className="space-y-2.5">
+    <section data-tour={tour} className="space-y-2.5">
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="text-[15px] font-semibold">{title}</h3>
         {aside}
@@ -88,13 +88,13 @@ export function ControlsPanel(props: Props) {
         <button data-tour="fire" onClick={props.onFire} className={`${btn} min-h-12 bg-(--fire) text-base font-bold text-(--fire-ink) hover:bg-(--fire-hover)`}>
           {t.fire}
         </button>
-        <button onClick={props.onTogglePlay} disabled={!hasShot} className={chip(false)} aria-label={running ? t.pause : t.play}>
+        <button data-tour="play" onClick={props.onTogglePlay} disabled={!hasShot} className={chip(false)} aria-label={running ? t.pause : t.play}>
           {running ? '⏸' : '▶'} <span className="ml-1 hidden sm:inline">{running ? t.pause : t.play}</span>
         </button>
       </div>
 
       <Section title={t.speed}>
-        <div data-tour="warp" className="grid grid-cols-3 gap-2">
+        <div data-tour="warp" className="grid grid-cols-4 gap-2">
           {WARP_PRESETS.map((w, i) => (
             <button key={w} className={`${chip(warp === w)} px-1`} onClick={() => props.onWarp(w)} title={`${i + 1}`}>
               {fmt(w, lang, 0)}×
@@ -109,7 +109,7 @@ export function ControlsPanel(props: Props) {
         {t.body}: <span className="font-semibold">{t.bodies[params.bodyId]}</span>
       </p>
 
-      <Section title={t.altitude} aside={<span className="text-[15px]">h = {fmt(params.altitude / 1000, lang, params.altitude < 10_000 ? 2 : 0)} km</span>}>
+      <Section tour="altitudeSec" title={t.altitude} aside={<span className="text-[15px]">h = {fmt(params.altitude / 1000, lang, params.altitude < 10_000 ? 2 : 0)} km</span>}>
         <input
           type="range"
           min={0}
@@ -140,6 +140,7 @@ export function ControlsPanel(props: Props) {
       </Section>
 
       <Section
+        tour="speed"
         title={t.launchSpeed}
         aside={
           <span className="text-[15px]">
@@ -161,7 +162,7 @@ export function ControlsPanel(props: Props) {
           <button data-tour="v1" className={chip(snap === 'v1')} onClick={() => props.onParams({ v0: v1 }, 'v1')} title={t.firstCosmic}>
             v₁ = {kmh(v1)} km/s
           </button>
-          <button className={chip(snap === 'v2')} onClick={() => props.onParams({ v0: v2 }, 'v2')} title={t.secondCosmic}>
+          <button data-tour="v2" className={chip(snap === 'v2')} onClick={() => props.onParams({ v0: v2 }, 'v2')} title={t.secondCosmic}>
             v₂ = {kmh(v2)} km/s
           </button>
         </div>
@@ -185,7 +186,7 @@ export function ControlsPanel(props: Props) {
         </p>
       </Section>
 
-      <Section title={t.energy} aside={<span className="text-sm text-(--muted)">{t.energyBall}</span>}>
+      <Section tour="energy" title={t.energy} aside={<span className="text-sm text-(--muted)">{t.energyBall}</span>}>
         {props.energy}
       </Section>
 
@@ -197,7 +198,7 @@ export function ControlsPanel(props: Props) {
           </span>
         </summary>
         <div className="space-y-6 px-4 pt-2 pb-4">
-      <Section title={t.body}>
+      <Section tour="body" title={t.body}>
         <div className="grid grid-cols-3 gap-2">
           {(Object.keys(BODIES) as BodyId[]).map((id) => (
             <button key={id} className={chip(params.bodyId === id)} onClick={() => props.onParams({ bodyId: id })}>
@@ -207,7 +208,7 @@ export function ControlsPanel(props: Props) {
         </div>
       </Section>
 
-      <Section title={t.drag}>
+      <Section tour="drag" title={t.drag}>
         <div className="grid grid-cols-2 gap-2">
           <button className={chip(!params.drag || !body.atmosphere)} onClick={() => props.onParams({ drag: false })} disabled={!body.atmosphere}>
             {t.dragOff}
@@ -219,7 +220,7 @@ export function ControlsPanel(props: Props) {
         <p className="text-sm text-(--muted)">{body.atmosphere ? t.dragNote : t.dragNoAtmosphere}</p>
       </Section>
 
-      <Section title={t.vectors}>
+      <Section tour="vectors" title={t.vectors}>
         <div className="grid grid-cols-2 gap-2">
           <button className={chip(props.vectors)} aria-pressed={props.vectors} onClick={() => props.onVectors(!props.vectors)}>
             {t.vectorsShow}
@@ -255,7 +256,7 @@ export function ControlsPanel(props: Props) {
         </div>
       </details>
 
-      <button onClick={props.onClear} disabled={!hasShot} className={`${chip(false)} w-full`}>
+      <button data-tour="clear" onClick={props.onClear} disabled={!hasShot} className={`${chip(false)} w-full`}>
         {t.clearShots}
       </button>
     </div>
