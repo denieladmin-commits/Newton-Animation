@@ -18,6 +18,8 @@ export class Camera implements View {
   height = 1;
   minScale = 1e-7;
   private target: View | null = null;
+  /** Set when the user pans or zooms by hand; automatic framing then leaves the view alone. */
+  manual = false;
 
   setViewport(width: number, height: number) {
     this.width = Math.max(1, width);
@@ -50,6 +52,7 @@ export class Camera implements View {
   /** Zoom by `factor` keeping the world point under (sx, sy) fixed. */
   zoomAt(sx: number, sy: number, factor: number) {
     this.target = null;
+    this.manual = true;
     const before = this.toWorld(sx, sy);
     this.scale = this.clampScale(this.scale * factor);
     const after = this.toWorld(sx, sy);
@@ -59,6 +62,7 @@ export class Camera implements View {
 
   panBy(dxPx: number, dyPx: number) {
     this.target = null;
+    this.manual = true;
     this.cx -= dxPx / this.scale;
     this.cy += dyPx / this.scale;
   }
@@ -75,6 +79,7 @@ export class Camera implements View {
 
   /** Frame a world-space box (with margin), leaving `padTop` px free for overlays. */
   fit(minX: number, minY: number, maxX: number, maxY: number, animate = true, padTop = 0) {
+    this.manual = false;
     const w = Math.max(maxX - minX, 1);
     const h = Math.max(maxY - minY, 1);
     const usableH = Math.max(1, this.height - padTop);

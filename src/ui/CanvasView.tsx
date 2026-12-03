@@ -11,10 +11,12 @@ interface Props {
   viewRef: React.RefObject<{ labels: SceneLabels; options: SceneOptions }>;
   onUserMove: () => void;
   onFirstLayout: () => void;
+  /** Screen strip at the top kept free for the status box (px). */
+  padTop: number;
 }
 
 /** Canvas + animation loop + mouse/touch camera control. */
-export function CanvasView({ sim, camera, followRef, viewRef, onUserMove, onFirstLayout }: Props) {
+export function CanvasView({ sim, camera, followRef, viewRef, onUserMove, onFirstLayout, padTop }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cb = useRef({ onUserMove, onFirstLayout });
   cb.current = { onUserMove, onFirstLayout };
@@ -50,6 +52,27 @@ export function CanvasView({ sim, camera, followRef, viewRef, onUserMove, onFirs
       const shot = sim.current;
       const follow = followRef.current && shot ? shot.flight.state : undefined;
       camera.update(dt, follow);
+      // A ball flying out of the picture: zoom out to keep it in view,
+      // unless the user is steering the camera themselves.
+      if (shot && shot.flight.status === 'flying' && !follow && !camera.manual && !camera.animating) {
+        const { x, y } = shot.flight.state;
+        const sx = camera.toScreenX(x);
+        const sy = camera.toScreenY(y);
+        const m = 24;
+        if (sx < m || sy < padTop || sx > camera.width - m || sy > camera.height - m) {
+          const R = sim.body.radius;
+          // Leave room ahead of the ball so the view is not refitted every frame.
+          const [ax, ay] = [x * 1.6, y * 1.6];
+          camera.fit(
+            Math.min(-1.15 * R, ax),
+            Math.min(-1.15 * R, ay),
+            Math.max(1.15 * R, ax),
+            Math.max(1.15 * R, ay),
+            true,
+            padTop,
+          );
+        }
+      }
       const view = viewRef.current!;
       drawScene(ctx, camera, sim, view.labels, view.options);
       raf = requestAnimationFrame(frame);
@@ -119,7 +142,7 @@ export function CanvasView({ sim, camera, followRef, viewRef, onUserMove, onFirs
       canvas.removeEventListener('pointercancel', up);
       canvas.removeEventListener('wheel', wheel);
     };
-  }, [sim, camera, followRef, viewRef]);
+  }, [sim, camera, followRef, viewRef, padTop]);
 
   return <canvas ref={canvasRef} className="block h-full w-full touch-none select-none" />;
 }

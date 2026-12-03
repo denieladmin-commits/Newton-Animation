@@ -228,6 +228,7 @@ export default function App() {
 
   const fire = useCallback(() => {
     sim.fire();
+    camera.manual = false;
     setRunning(true);
     // At real-time speed, zoom to the cannon so the motion is visible.
     if (sim.warp === 1) {
@@ -359,6 +360,7 @@ export default function App() {
             followRef={followRef}
             viewRef={viewRef}
             onUserMove={() => setFollow(false)}
+            padTop={HUD_SPACE}
             onFirstLayout={() => fitPlanet(false)}
           />
           <div data-tour="hud" className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-9.75rem)] sm:max-w-[calc(100%-26rem)]">

@@ -71,6 +71,32 @@ export class Simulation {
     return BODIES[this.params.bodyId];
   }
 
+  private previewKey = '';
+  private previewTrail: Trail | null = null;
+
+  /**
+   * Where a shot with the current settings would go: one full revolution, or up to
+   * impact / escape. Computed with the same integrator as a real shot, cached per setting.
+   */
+  get preview(): Trail {
+    const p = this.params;
+    const key = `${p.bodyId}|${p.altitude}|${p.v0}|${p.drag}`;
+    if (key !== this.previewKey || !this.previewTrail) {
+      const body = this.body;
+      const flight = createFlight({ body, altitude: p.altitude, v0: p.v0, drag: p.drag });
+      const r = body.radius + p.altitude;
+      const energy = 0.5 * p.v0 * p.v0 - body.GM / r;
+      // Bound: one period (2π√(a³/GM)); unbound: until the escape radius is reached.
+      const duration = energy < 0 ? 2 * Math.PI * Math.sqrt((-body.GM / (2 * energy)) ** 3 / body.GM) : 1e8;
+      const trail = new Trail();
+      trail.reset(flight.state);
+      advanceFlight(flight, duration, (s) => trail.add(s));
+      this.previewTrail = trail;
+      this.previewKey = key;
+    }
+    return this.previewTrail;
+  }
+
   /** Launch position for the current parameters (for drawing the cannon). */
   get launchPoint() {
     return launchState({ body: this.body, altitude: this.params.altitude, v0: 0, drag: false });

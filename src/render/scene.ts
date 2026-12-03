@@ -399,6 +399,101 @@ function drawTrail(ctx: CanvasRenderingContext2D, cam: Camera, shot: Shot, curre
   ctx.globalAlpha = 1;
 }
 
+/** Faint dotted line: where a shot with the current settings would go. */
+function drawPreview(ctx: CanvasRenderingContext2D, cam: Camera, trail: Trail, t: Painted) {
+  tracePath(ctx, cam, trail);
+  ctx.setLineDash([2, 5]);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = t.ink;
+  ctx.globalAlpha = 0.7;
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+}
+
+// ─────────────────────────────── effects ───────────────────────────────
+// Short, pixel-sized puffs anchored to a world point: a muzzle flash with smoke
+// when a shot is fired, a dust cloud where it lands. Wall-clock timed.
+interface Puff {
+  kind: 'muzzle' | 'dust';
+  x: number;
+  y: number;
+  born: number;
+  parts: { a: number; v: number; r: number }[];
+}
+let puffs: Puff[] = [];
+let seenShot: Shot | null = null;
+let seenStatus = '';
+const reducedMotion = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+function spawn(kind: Puff['kind'], x: number, y: number, n: number, spread: number, speed: number) {
+  if (reducedMotion?.matches) return;
+  const parts = Array.from({ length: n }, () => ({
+    a: (Math.random() - 0.5) * spread,
+    v: speed * (0.5 + Math.random() * 0.7),
+    r: 2 + Math.random() * 3,
+  }));
+  puffs.push({ kind, x, y, born: performance.now(), parts });
+}
+
+/** Start effects when a shot is fired or lands. */
+function watchShot(sim: Simulation) {
+  const shot = sim.current;
+  const status = shot?.flight.status ?? '';
+  if (shot && shot !== seenShot) spawn('muzzle', shot.flight.launch.x, shot.flight.launch.y, 7, 1.6, 26);
+  else if (shot && status === 'crashed' && seenStatus === 'flying') {
+    const s = shot.flight.state;
+    spawn('dust', s.x, s.y, 14, 2.6, 46);
+  }
+  seenShot = shot;
+  seenStatus = status;
+}
+
+function drawPuffs(ctx: CanvasRenderingContext2D, cam: Camera, t: Painted) {
+  const now = performance.now();
+  puffs = puffs.filter((p) => now - p.born < 1100);
+  for (const p of puffs) {
+    const age = (now - p.born) / 1000;
+    const sx = cam.toScreenX(p.x);
+    const sy = cam.toScreenY(p.y);
+    // Outward normal of the ground on screen (y down).
+    const r = Math.hypot(p.x, p.y) || 1;
+    const nx = p.x / r;
+    const ny = -p.y / r;
+    ctx.save();
+    if (p.kind === 'muzzle' && age < 0.18) {
+      // Flash just in front of the muzzle (the barrel points along +x).
+      const k = 1 - age / 0.18;
+      const g = ctx.createRadialGradient(sx + 6, sy, 0, sx + 6, sy, 16 * k + 4);
+      g.addColorStop(0, `rgba(255,240,180,${0.95 * k})`);
+      g.addColorStop(0.5, `rgba(255,160,60,${0.6 * k})`);
+      g.addColorStop(1, 'rgba(255,120,40,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(sx + 6, sy, 16 * k + 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const life = p.kind === 'muzzle' ? 0.9 : 1.1;
+    const fade = Math.max(0, 1 - age / life);
+    ctx.fillStyle = t.engraving ? '#3b3226' : p.kind === 'muzzle' ? '#c8c8c8' : '#bba98c';
+    for (const q of p.parts) {
+      // Smoke leaves the muzzle forward and drifts up; dust rises along the ground's normal.
+      const [dx, dy] = p.kind === 'muzzle' ? [1, -0.4] : [nx, ny];
+      const c = Math.cos(q.a);
+      const s = Math.sin(q.a);
+      const dirX = dx * c - dy * s;
+      const dirY = dx * s + dy * c;
+      const d = q.v * age * (1 - age / (2 * life)) * 2;
+      ctx.globalAlpha = 0.55 * fade;
+      ctx.beginPath();
+      ctx.arc(sx + 6 * (p.kind === 'muzzle' ? 1 : 0) + dirX * d, sy + dirY * d, q.r * (1 + age * 1.5), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
 /** Occupied screen spots: centre and half-size (px). */
 type Placed = { x: number; y: number; w?: number; h?: number };
 
@@ -597,6 +692,14 @@ export function drawScene(ctx: CanvasRenderingContext2D, cam: Camera, sim: Simul
   const body = sim.body;
   blitStatic(ctx, cam, sim, t);
 
+  watchShot(sim);
+  // Preview of the next shot while nothing is flying (hidden if it would repeat the last shot).
+  const cur = sim.current;
+  const p = sim.params;
+  const idle = !cur || cur.flight.status !== 'flying';
+  const repeat = cur && cur.params.v0 === p.v0 && cur.params.drag === p.drag;
+  if (idle && !repeat && p.v0 > 0) drawPreview(ctx, cam, sim.preview, t);
+
   for (const g of sim.ghosts) drawTrail(ctx, cam, g, false, t);
   if (sim.current) drawTrail(ctx, cam, sim.current, true, t);
   const tagOn = sim.params.altitude * cam.scale < 2;
@@ -610,6 +713,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, cam: Camera, sim: Simul
   const lx = cam.toScreenX(lp.x);
   const ly = cam.toScreenY(lp.y);
   drawCannon(ctx, lx, ly, t);
+  drawPuffs(ctx, cam, t);
   // Newton marked the mountain top with V.
   if (t.engraving) mathLetter(ctx, lx - 44 * k, ly - 6, 'V', t.ink, t.fontMath, 22 * k, { halo: t.halo });
 
