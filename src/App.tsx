@@ -125,13 +125,7 @@ export default function App() {
   });
   /** Optional guided tour; offered once on the first visit. */
   const [tour, setTour] = useState<{ kind: TourKind; step: number } | null>(null);
-  const [tourOffer, setTourOffer] = useState(() => {
-    try {
-      return !localStorage.getItem('tourSeen');
-    } catch {
-      return false;
-    }
-  });
+  const [tourOffer, setTourOffer] = useState(true);
   const [vectors, setVectors] = useState(true);
   const [components, setComponents] = useState(false);
   const [tele, setTele] = useState<Telemetry>(() => readTelemetry(new Simulation(INITIAL)));
@@ -269,11 +263,6 @@ export default function App() {
 
   const goTour = useCallback((kind: TourKind | null, step = 0) => {
     setTourOffer(false);
-    try {
-      localStorage.setItem('tourSeen', '1');
-    } catch {
-      /* storage unavailable: fine */
-    }
     const st = kind ? TOURS[kind][step] : undefined;
     if (st?.tab) setTab(st.tab);
     if (st?.advanced) setAdvancedOpen(true);
@@ -372,7 +361,7 @@ export default function App() {
             onUserMove={() => setFollow(false)}
             onFirstLayout={() => fitPlanet(false)}
           />
-          <div data-tour="hud" className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-7rem)] sm:max-w-[calc(100%-19rem)]">
+          <div data-tour="hud" className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-9.75rem)] sm:max-w-[calc(100%-26rem)]">
             <div className="pointer-events-auto rounded-xl border border-(--overlay-line) bg-(--overlay-bg) px-3.5 py-2 text-(--overlay-ink) backdrop-blur-sm">
               <p className={`font-semibold ${present ? 'text-xl' : 'text-sm sm:text-[15px]'}`} aria-live="polite">
                 {status}
@@ -403,6 +392,17 @@ export default function App() {
                 </button>
               ))}
             </div>
+            <button
+              className={`${overlayBtn} gap-1.5 px-3 text-sm font-semibold`}
+              style={{ display: 'flex' }}
+              onClick={() => {
+                setTour(null);
+                setTourOffer(true);
+              }}
+            >
+              <span aria-hidden>🎓</span>
+              {t.tourButton}
+            </button>
             <button className={overlayBtn} onClick={() => setLang(lang === 'hu' ? 'en' : 'hu')} aria-label={t.language}>
               <span className="text-sm font-semibold">{lang === 'hu' ? 'EN' : 'HU'}</span>
             </button>
@@ -418,17 +418,6 @@ export default function App() {
                   <span className="text-base">{isFullscreen ? '⤡' : '⛶'}</span>
                 </button>
               </>
-            )}
-            {!present && (
-              <button
-                className={overlayBtn}
-                onClick={() => {
-                  setTour(null);
-                  setTourOffer(true);
-                }}
-                aria-label={t.tourButton} title={t.tourButton}>
-                <span className="text-base">🎓</span>
-              </button>
             )}
             <button className={overlayBtn} onClick={() => zoom(1.6)} aria-label={t.zoomIn} title={t.zoomIn}>
               +
